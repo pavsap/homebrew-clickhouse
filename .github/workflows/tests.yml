@@ -10,7 +10,10 @@ jobs:
   test-bot:
     strategy:
       matrix:
-        os: [ubuntu-22.04, macos-13, macos-15]
+        # The formula is `depends_on :macos`, so a Linux runner has nothing to
+        # build or test. `macos-13` was retired by GitHub; `macos-15-intel` is
+        # the current Intel runner.
+        os: [macos-15-intel, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Set up Homebrew

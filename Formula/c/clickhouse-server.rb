@@ -5,32 +5,37 @@ class ClickhouseServer < Formula
   sha256 "653e0bea75d08d94cb0098e7372787c79b72591d7f8f6996c002b14dd54a1668"
   license "Apache-2.0"
 
+  depends_on :macos
+
   def install
-    # Verify if clickhouse binary from cask exists
-    clickhouse_bin = HOMEBREW_PREFIX/"bin/clickhouse"
-
-    unless File.exist?(clickhouse_bin)
-      odie <<~EOS
-        ClickHouse binary not found!
-        Please ensure clickhouse cask is installed properly.
-        Install using:
-          brew install --cask clickhouse
-
-        Expected binary location:
-          #{clickhouse_bin}
+    unless which("clickhouse")
+      opoo <<~EOS
+        No `clickhouse` binary found on PATH.
+        This formula provides configuration and a `brew services` wrapper only;
+        the ClickHouse binary is installed separately. See `brew info #{name}`.
       EOS
     end
 
-    # Remove any existing README.md before creating new one
-    (buildpath/"README.md").unlink if (buildpath/"README.md").exist?
+    # Resolve the binary at runtime rather than install time, so the wrapper
+    # keeps working wherever ClickHouse is installed from and whenever it
+    # arrives. Only #{etc} is interpolated; the ${...} are shell expansions.
+    (bin/"clickhouse-server").write <<~EOS
+      #!/bin/bash
+      set -euo pipefail
 
-    # Create a dummy file to satisfy the installation requirement
-    (buildpath/"README.md").write <<~EOS
-      ClickHouse Server Service Wrapper
-      ===============================
-      This is a service wrapper for ClickHouse server installation.
+      config="${CLICKHOUSE_CONFIG:-#{etc}/clickhouse-server/config.xml}"
+
+      if [[ -n "${CLICKHOUSE_BINARY:-}" ]]; then
+        binary="${CLICKHOUSE_BINARY}"
+      elif ! binary="$(command -v clickhouse)"; then
+        echo "clickhouse binary not found on PATH." >&2
+        echo "Install ClickHouse, or set CLICKHOUSE_BINARY to its path." >&2
+        exit 1
+      fi
+
+      exec "${binary}" server --config-file="${config}" "$@"
     EOS
-    pkgshare.install "README.md"
+    (bin/"clickhouse-server").chmod 0555
 
     # Create standard clickhouse directories
     (etc/"clickhouse-server").mkpath
@@ -38,16 +43,10 @@ class ClickhouseServer < Formula
     (var/"run/clickhouse-server").mkpath
     (var/"log/clickhouse-server").mkpath
 
-    # Create config files
-    config_dir = buildpath/"config"
-    config_dir.mkpath
-
-    (config_dir/"config.xml").write(config_xml_content)
-    (config_dir/"users.xml").write(users_xml_content)
-
     # Install configs if not exist
     unless File.exist?(etc/"clickhouse-server/config.xml")
-      config_dir.children.each { |f| (etc/"clickhouse-server"/f.basename).write(f.read) }
+      (etc/"clickhouse-server/config.xml").write(config_xml_content)
+      (etc/"clickhouse-server/users.xml").write(users_xml_content)
     end
   end
 
@@ -136,13 +135,20 @@ class ClickhouseServer < Formula
     chmod 0750, var/"run/clickhouse-server"
   end
 
-  def validate_config
-    config_file = etc/"clickhouse-server/config.xml"
-    system "clickhouse", "server", "--config-file=#{config_file}", "--check-config"
-  end
-
   def caveats
     <<~EOS
+      This formula provides configuration and a `brew services` wrapper only.
+      Install the ClickHouse binary separately, for example:
+        curl https://clickhouse.com/ | sh
+      then move the resulting binary somewhere on your PATH.
+
+      The `clickhouse` cask is deprecated and will be disabled on 2026-09-01.
+
+      `clickhouse-server` resolves the binary from PATH at runtime. Override
+      that, or the config it loads, with:
+        CLICKHOUSE_BINARY=/path/to/clickhouse
+        CLICKHOUSE_CONFIG=/path/to/config.xml
+
       Configuration files are not overwritten on upgrade.
 
       Default credentials:
@@ -160,7 +166,10 @@ class ClickhouseServer < Formula
   end
 
   service do
-    run [HOMEBREW_PREFIX/"bin/clickhouse", "server", "--config-file=#{etc}/clickhouse-server/config.xml"]
+    run [opt_bin/"clickhouse-server"]
+    # launchd gives services a minimal PATH; the wrapper needs one it can
+    # resolve `clickhouse` from.
+    environment_variables PATH: std_service_path_env
     keep_alive true
     working_dir var/"lib/clickhouse"
     log_path var/"log/clickhouse-server/clickhouse.log"
@@ -168,19 +177,20 @@ class ClickhouseServer < Formula
   end
 
   test do
-    # Test if clickhouse binary exists and is functional
-    assert system "which", "clickhouse"
-  
-    # Test basic query functionality using the system clickhouse, not bin/clickhouse
-    output = shell_output("clickhouse local --query 'SELECT 1'")
-    assert_equal "1\n", output
-  
-    # Test if config files exist
+    assert_predicate bin/"clickhouse-server", :executable?
+
     assert_path_exists etc/"clickhouse-server/config.xml"
     assert_path_exists etc/"clickhouse-server/users.xml"
-  
-    # Test if data directories exist with correct permissions
     assert_path_exists var/"lib/clickhouse/data"
     assert_path_exists var/"log/clickhouse-server"
+
+    # The wrapper must fail cleanly when no binary can be resolved.
+    output = shell_output("PATH=/usr/bin:/bin #{bin}/clickhouse-server 2>&1", 1)
+    assert_match "clickhouse binary not found on PATH", output
+
+    # The binary is installed separately, so only exercise it when present.
+    return unless which("clickhouse")
+
+    assert_equal "1\n", shell_output("clickhouse local --query 'SELECT 1'")
   end
 end
