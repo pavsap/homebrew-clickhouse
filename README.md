@@ -3,7 +3,7 @@
 Run [ClickHouse](https://clickhouse.com/) as a service on macOS with standard
 [Homebrew](https://brew.sh) commands.
 
-This tap is a **service wrapper only** — it ships no ClickHouse binary. It
+This tap is a **service wrapper only**. It ships no ClickHouse binary. It
 writes the config files, creates the data and log directories, and provides
 `brew services` integration.
 
@@ -31,7 +31,7 @@ curl -L -o clickhouse https://github.com/ClickHouse/ClickHouse/releases/latest/d
 chmod +x clickhouse
 ```
 
-> **The `clickhouse` cask is deprecated** — it fails the macOS Gatekeeper
+> **The `clickhouse` cask is deprecated.** It fails the macOS Gatekeeper
 > check and will be **disabled on 2026-09-01**. Use one of the methods above
 > rather than `brew install --cask clickhouse`.
 
@@ -108,7 +108,7 @@ Log files, all under `/opt/homebrew/var/log/clickhouse-server/`:
 | `clickhouse.log` | the service, capturing stdout |
 | `clickhouse.err.log` | the service, capturing stderr |
 
-If the service fails to start, check `clickhouse.err.log` first — that is
+If the service fails to start, check `clickhouse.err.log` first. That is
 where the wrapper's own errors land.
 
 ### Environment overrides
@@ -161,7 +161,7 @@ Edit ports in config.xml and restart the service.
 ## Releasing
 
 The formula uses a git `url` with a `tag`, so it needs no `sha256` and a
-release is a single atomic step — bump the tag in the formula, then tag that
+release is a single atomic step: bump the tag in the formula, then tag that
 same commit:
 
 ```bash
@@ -188,7 +188,7 @@ follow-up commit that the tag itself does not contain.
 
 ## License
 
-This project is licensed under the Apache License 2.0 - see the
+This project is licensed under the Apache License 2.0. See the
 [LICENSE](LICENSE) file for details.
 
 ## Acknowledgments
