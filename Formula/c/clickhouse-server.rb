@@ -1,8 +1,7 @@
 class ClickhouseServer < Formula
   desc "Service wrapper for ClickHouse column-oriented database"
   homepage "https://github.com/pavsap/homebrew-clickhouse"
-  url "https://github.com/pavsap/homebrew-clickhouse/archive/refs/tags/v1.2.tar.gz"
-  sha256 "653e0bea75d08d94cb0098e7372787c79b72591d7f8f6996c002b14dd54a1668"
+  url "https://github.com/pavsap/homebrew-clickhouse.git", tag: "v1.3"
   license "Apache-2.0"
 
   depends_on :macos
@@ -16,9 +15,7 @@ class ClickhouseServer < Formula
       EOS
     end
 
-    # Resolve the binary at runtime rather than install time, so the wrapper
-    # keeps working wherever ClickHouse is installed from and whenever it
-    # arrives. Only #{etc} is interpolated; the ${...} are shell expansions.
+    # Resolve the binary at runtime rather than install time
     (bin/"clickhouse-server").write <<~EOS
       #!/bin/bash
       set -euo pipefail
@@ -167,8 +164,6 @@ class ClickhouseServer < Formula
 
   service do
     run [opt_bin/"clickhouse-server"]
-    # launchd gives services a minimal PATH; the wrapper needs one it can
-    # resolve `clickhouse` from.
     environment_variables PATH: std_service_path_env
     keep_alive true
     working_dir var/"lib/clickhouse"
@@ -184,11 +179,11 @@ class ClickhouseServer < Formula
     assert_path_exists var/"lib/clickhouse/data"
     assert_path_exists var/"log/clickhouse-server"
 
-    # The wrapper must fail cleanly when no binary can be resolved.
+    # The wrapper must fail cleanly when no binary can be resolved
     output = shell_output("PATH=/usr/bin:/bin #{bin}/clickhouse-server 2>&1", 1)
     assert_match "clickhouse binary not found on PATH", output
 
-    # The binary is installed separately, so only exercise it when present.
+    # The binary is installed separately, so only exercise it when present
     return unless which("clickhouse")
 
     assert_equal "1\n", shell_output("clickhouse local --query 'SELECT 1'")

@@ -160,17 +160,23 @@ Edit ports in config.xml and restart the service.
 
 ## Releasing
 
-The formula's `url` points at this repository's own tag tarball, so its
-`sha256` cannot be computed until the tag exists. Tag and push; the `release`
-workflow computes the checksum and bumps the formula on `main`:
+The formula uses a git `url` with a `tag`, so it needs no `sha256` and a
+release is a single atomic step — bump the tag in the formula, then tag that
+same commit:
 
 ```bash
-git tag v1.3
-git push origin v1.3
+# edit Formula/c/clickhouse-server.rb: tag: "v1.4"
+git commit -am "clickhouse-server 1.4"
+git tag v1.4
+git push origin main v1.4
 ```
 
-The tagged tarball therefore contains the pre-bump formula. That is harmless —
-nothing inside the tarball is used at install time.
+Push the branch and tag together so `main` never names a tag that is not yet
+on the remote.
+
+Do not switch back to an `archive/refs/tags/*.tar.gz` url. That needs a
+`sha256` which cannot be computed until the tag exists, which forces a
+follow-up commit that the tag itself does not contain.
 
 ## Contributing
 
