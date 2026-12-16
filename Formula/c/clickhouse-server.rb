@@ -1,7 +1,9 @@
 class ClickhouseServer < Formula
   desc "Service wrapper for ClickHouse column-oriented database"
   homepage "https://github.com/pavsap/homebrew-clickhouse"
-  url "https://github.com/pavsap/homebrew-clickhouse.git", tag: "v1.3"
+  url "https://github.com/pavsap/homebrew-clickhouse.git",
+      tag:      "v1.3",
+      revision: "13ba2a6c7abe07b1d663bccbaca7f2fb1b7a2170"
   license "Apache-2.0"
 
   depends_on :macos
@@ -42,104 +44,94 @@ class ClickhouseServer < Formula
 
     # Install configs if not exist
     unless File.exist?(etc/"clickhouse-server/config.xml")
-      (etc/"clickhouse-server/config.xml").write(config_xml_content)
-      (etc/"clickhouse-server/users.xml").write(users_xml_content)
+      (etc/"clickhouse-server/config.xml").write <<~EOS
+        <?xml version="1.0"?>
+        <clickhouse>
+            <logger>
+                <level>information</level>
+                <log>#{var}/log/clickhouse-server/clickhouse-server.log</log>
+                <errorlog>#{var}/log/clickhouse-server/clickhouse-server.err.log</errorlog>
+            </logger>
+
+            <http_port>8123</http_port>
+            <tcp_port>9000</tcp_port>
+            <interserver_http_port>9009</interserver_http_port>
+
+            <path>#{var}/lib/clickhouse/</path>
+            <tmp_path>#{var}/lib/clickhouse/tmp/</tmp_path>
+            <user_files_path>#{var}/lib/clickhouse/user_files/</user_files_path>
+            <format_schema_path>#{var}/lib/clickhouse/format_schemas/</format_schema_path>
+
+            <user_directories>
+                <users_xml>
+                    <path>#{etc}/clickhouse-server/users.xml</path>
+                </users_xml>
+            </user_directories>
+
+            <mark_cache_size>5368709120</mark_cache_size>
+            <max_concurrent_queries>100</max_concurrent_queries>
+        </clickhouse>
+      EOS
+
+      (etc/"clickhouse-server/users.xml").write <<~EOS
+        <?xml version="1.0"?>
+        <clickhouse>
+            <users>
+                <default>
+                    <password></password>
+                    <networks>
+                        <ip>::1</ip>
+                        <ip>127.0.0.1</ip>
+                    </networks>
+                    <profile>default</profile>
+                    <quota>default</quota>
+                </default>
+            </users>
+
+            <profiles>
+                <default>
+                    <max_memory_usage>10000000000</max_memory_usage>
+                    <use_uncompressed_cache>0</use_uncompressed_cache>
+                    <load_balancing>random</load_balancing>
+                    <max_partitions_per_insert_block>100</max_partitions_per_insert_block>
+                </default>
+            </profiles>
+
+            <quotas>
+                <default>
+                    <interval>
+                        <duration>3600</duration>
+                        <queries>0</queries>
+                        <errors>0</errors>
+                        <result_rows>0</result_rows>
+                        <read_rows>0</read_rows>
+                        <execution_time>0</execution_time>
+                    </interval>
+                </default>
+            </quotas>
+        </clickhouse>
+      EOS
     end
   end
 
-  def config_xml_content
-    <<~EOS
-      <?xml version="1.0"?>
-      <clickhouse>
-          <logger>
-              <level>information</level>
-              <log>#{var}/log/clickhouse-server/clickhouse-server.log</log>
-              <errorlog>#{var}/log/clickhouse-server/clickhouse-server.err.log</errorlog>
-          </logger>
+  post_install_steps do
+    mkdir_p "lib/clickhouse/data", base: :var
+    mkdir_p "lib/clickhouse/tmp", base: :var
+    mkdir_p "lib/clickhouse/user_files", base: :var
+    mkdir_p "lib/clickhouse/format_schemas", base: :var
 
-          <http_port>8123</http_port>
-          <tcp_port>9000</tcp_port>
-          <interserver_http_port>9009</interserver_http_port>
-
-          <path>#{var}/lib/clickhouse/</path>
-          <tmp_path>#{var}/lib/clickhouse/tmp/</tmp_path>
-          <user_files_path>#{var}/lib/clickhouse/user_files/</user_files_path>
-          <format_schema_path>#{var}/lib/clickhouse/format_schemas/</format_schema_path>
-
-          <user_directories>
-              <users_xml>
-                  <path>#{etc}/clickhouse-server/users.xml</path>
-              </users_xml>
-          </user_directories>
-
-          <mark_cache_size>5368709120</mark_cache_size>
-          <max_concurrent_queries>100</max_concurrent_queries>
-      </clickhouse>
-    EOS
-  end
-
-  def users_xml_content
-    <<~EOS
-      <?xml version="1.0"?>
-      <clickhouse>
-          <users>
-              <default>
-                  <password></password>
-                  <networks>
-                      <ip>::1</ip>
-                      <ip>127.0.0.1</ip>
-                  </networks>
-                  <profile>default</profile>
-                  <quota>default</quota>
-              </default>
-          </users>
-
-          <profiles>
-              <default>
-                  <max_memory_usage>10000000000</max_memory_usage>
-                  <use_uncompressed_cache>0</use_uncompressed_cache>
-                  <load_balancing>random</load_balancing>
-                  <max_partitions_per_insert_block>100</max_partitions_per_insert_block>
-              </default>
-          </profiles>
-
-          <quotas>
-              <default>
-                  <interval>
-                      <duration>3600</duration>
-                      <queries>0</queries>
-                      <errors>0</errors>
-                      <result_rows>0</result_rows>
-                      <read_rows>0</read_rows>
-                      <execution_time>0</execution_time>
-                  </interval>
-              </default>
-          </quotas>
-      </clickhouse>
-    EOS
-  end
-
-  def post_install
-    # Create data directory if it doesn't exist
-    (var/"lib/clickhouse/data").mkpath
-    (var/"lib/clickhouse/tmp").mkpath
-    (var/"lib/clickhouse/user_files").mkpath
-    (var/"lib/clickhouse/format_schemas").mkpath
-
-    # Set proper permissions
-    chmod 0750, var/"lib/clickhouse"
-    chmod 0750, var/"log/clickhouse-server"
-    chmod 0750, var/"run/clickhouse-server"
+    set_permissions %w[lib/clickhouse log/clickhouse-server run/clickhouse-server],
+                    "0750", base: :var, recursive: false
   end
 
   def caveats
     <<~EOS
       This formula provides configuration and a `brew services` wrapper only.
-      Install the ClickHouse binary separately, for example:
+      Install the ClickHouse binary separately, either with the cask:
+        brew install --cask clickhouse
+      or with the official installer, then move the resulting binary
+      somewhere on your PATH:
         curl https://clickhouse.com/ | sh
-      then move the resulting binary somewhere on your PATH.
-
-      The `clickhouse` cask is deprecated and will be disabled on 2026-09-01.
 
       `clickhouse-server` resolves the binary from PATH at runtime. Override
       that, or the config it loads, with:

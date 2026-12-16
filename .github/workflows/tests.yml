@@ -6,22 +6,35 @@ on:
       - main
   pull_request:
 
+permissions: {}
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
 jobs:
   test-bot:
     strategy:
       matrix:
         # The formula is `depends_on :macos`, so a Linux runner has nothing to
-        # build or test. `macos-13` was retired by GitHub; `macos-15-intel` is
-        # the current Intel runner.
-        os: [macos-15-intel, macos-15]
+        # build or test. Intel macOS is Homebrew Tier 3 (support ends Sept 2027);
+        # keep `macos-15-intel` until then.
+        os: [macos-15-intel, macos-26]
     runs-on: ${{ matrix.os }}
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
     steps:
       - name: Set up Homebrew
         id: set-up-homebrew
-        uses: Homebrew/actions/setup-homebrew@master
+        uses: Homebrew/actions/setup-homebrew@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Cache Homebrew Bundler RubyGems
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.set-up-homebrew.outputs.gems-path }}
           key: ${{ matrix.os }}-rubygems-${{ steps.set-up-homebrew.outputs.gems-hash }}
@@ -33,12 +46,19 @@ jobs:
 
       - run: brew test-bot --only-tap-syntax
 
-      - run: brew test-bot --only-formulae
+      - run: brew test-bot --only-packages-detect
+        id: packages-detect
         if: github.event_name == 'pull_request'
 
-      - name: Upload bottles as artifact
-        if: always() && github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
-        with:
-          name: bottles_${{ matrix.os }}
-          path: '*.bottle.*'
+      # No bottles are published: the formula is a shell wrapper that builds in
+      # seconds, so the bottles test-bot builds here are not uploaded.
+      - run: |
+          brew test-bot --only-formulae \
+            --testing-formulae="$TESTING_FORMULAE" \
+            --added-formulae="$ADDED_FORMULAE" \
+            --deleted-formulae="$DELETED_FORMULAE"
+        if: steps.packages-detect.outputs.testing_formulae || steps.packages-detect.outputs.deleted_formulae
+        env:
+          TESTING_FORMULAE: ${{ steps.packages-detect.outputs.testing_formulae }}
+          ADDED_FORMULAE: ${{ steps.packages-detect.outputs.added_formulae }}
+          DELETED_FORMULAE: ${{ steps.packages-detect.outputs.deleted_formulae }}

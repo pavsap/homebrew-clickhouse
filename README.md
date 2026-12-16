@@ -11,8 +11,14 @@ writes the config files, creates the data and log directories, and provides
 
 ### 1. Install the ClickHouse binary
 
-The binary is installed separately. The official installer downloads it into
-the current directory:
+The binary is installed separately. The simplest route is the Homebrew cask,
+which puts `clickhouse` on your `PATH`:
+
+```bash
+brew install --cask clickhouse
+```
+
+Or use the official installer, which downloads it into the current directory:
 
 ```bash
 curl https://clickhouse.com/ | sh
@@ -31,9 +37,8 @@ curl -L -o clickhouse https://github.com/ClickHouse/ClickHouse/releases/latest/d
 chmod +x clickhouse
 ```
 
-> **The `clickhouse` cask is deprecated.** It fails the macOS Gatekeeper
-> check and will be **disabled on 2026-09-01**. Use one of the methods above
-> rather than `brew install --cask clickhouse`.
+The wrapper does not care which method you use: it finds whatever `clickhouse`
+is on your `PATH` when it runs.
 
 ### 2. Install the service wrapper
 
@@ -50,8 +55,8 @@ brew install clickhouse-server
 
 ### 3. Trust the tap
 
-Homebrew 6 requires non-official taps to be trusted, otherwise `brew upgrade`
-skips them with a warning:
+Homebrew 6 and later require non-official taps to be trusted, otherwise
+`brew upgrade` skips them with a warning:
 
 ```bash
 brew trust pavsap/clickhouse
@@ -160,23 +165,27 @@ Edit ports in config.xml and restart the service.
 
 ## Releasing
 
-The formula uses a git `url` with a `tag`, so it needs no `sha256` and a
-release is a single atomic step: bump the tag in the formula, then tag that
-same commit:
+The formula uses a git `url` pinned by both `tag:` and the full commit
+`revision:`, which `brew audit` requires. The formula generates every file it
+installs and never reads the downloaded source, so the tagged commit does not
+need to contain its own revision. A release is two commits in one push:
 
 ```bash
-# edit Formula/c/clickhouse-server.rb: tag: "v1.4"
-git commit -am "clickhouse-server 1.4"
+# 1. commit the changes for the release (formula still pinned to the old tag)
+git commit -am "Describe the change"
+# 2. tag that commit
 git tag v1.4
+# 3. point the formula at it
+#    edit Formula/c/clickhouse-server.rb:
+#      tag:      "v1.4",
+#      revision: "<output of: git rev-parse v1.4>"
+git commit -am "clickhouse-server 1.4"
+# 4. push the branch and tag together
 git push origin main v1.4
 ```
 
-Push the branch and tag together so `main` never names a tag that is not yet
-on the remote.
-
-Do not switch back to an `archive/refs/tags/*.tar.gz` url. That needs a
-`sha256` which cannot be computed until the tag exists, which forces a
-follow-up commit that the tag itself does not contain.
+Never move an existing tag. The pinned `revision:` would no longer match, and
+installs would fail. Fix a bad release by cutting a new one.
 
 ## Contributing
 
