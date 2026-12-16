@@ -2,8 +2,8 @@ class ClickhouseServer < Formula
   desc "Service wrapper for ClickHouse column-oriented database"
   homepage "https://github.com/pavsap/homebrew-clickhouse"
   url "https://github.com/pavsap/homebrew-clickhouse.git",
-      tag:      "v1.3",
-      revision: "13ba2a6c7abe07b1d663bccbaca7f2fb1b7a2170"
+      tag:      "v1.4",
+      revision: "670db6e74e9ca1e16a5cf262825f29f0a46b189c"
   license "Apache-2.0"
 
   depends_on :macos
