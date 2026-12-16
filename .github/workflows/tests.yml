@@ -16,9 +16,7 @@ jobs:
   test-bot:
     strategy:
       matrix:
-        # The formula is `depends_on :macos`, so a Linux runner has nothing to
-        # build or test. Intel macOS is Homebrew Tier 3 (support ends Sept 2027);
-        # keep `macos-15-intel` until then.
+        # macOS only (`depends_on :macos`). Drop Intel when Homebrew does (Sept 2027).
         os: [macos-15-intel, macos-26]
     runs-on: ${{ matrix.os }}
     permissions:
@@ -50,8 +48,7 @@ jobs:
         id: packages-detect
         if: github.event_name == 'pull_request'
 
-      # No bottles are published: the formula is a shell wrapper that builds in
-      # seconds, so the bottles test-bot builds here are not uploaded.
+      # No bottles are published, so none are uploaded.
       - run: |
           brew test-bot --only-formulae \
             --testing-formulae="$TESTING_FORMULAE" \
